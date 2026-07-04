@@ -6,32 +6,54 @@ Markdown をソースとするテスト仕様ツールです。仕様は差分�
 
 ## インストール
 
+Python 3.8 以上が必要です。仮想環境（venv）の利用を推奨します。
+
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Python 3.8以上が必要です。
+以降のコマンドは venv を有効化した状態（`python` が venv のものを指す）を前提とします。
+有効化せずに使う場合は `.venv/bin/python -m testspec ...` のようにフルパスで実行してください。
+
+## クイックスタート
+
+```bash
+# 1. サーバを起動（対象の Markdown を指定）
+python -m testspec serve test_spec.md
+
+# 2. 表示された URL をブラウザで開く
+#    → http://127.0.0.1:8000/
+
+# 3. 各テストケースの行で「結果・担当者・備考」を入力して［記録］
+#    → その内容が test_spec.md の `#### 実行履歴` テーブルに追記される
+```
 
 ## 使い方
 
 ### ブラウザ表UIで実行記録（推奨）
 
 ```bash
-python -m testspec serve test_spec.md
-# → http://127.0.0.1:8000/ を開く
+python -m testspec serve <ファイル.md> [--host 127.0.0.1] [--port 8000]
 ```
 
-各テストケースが表で並び、行ごとに「結果・担当者・備考」を入力して［記録］すると、
-`test_spec.md` の `#### 実行履歴` テーブルへ1行追記されます（最新が先頭・履歴は積み上げ）。
-仕様フィールド（概要/優先度/前提条件/手順/期待結果/備考）は書き換えません。
-画面右上の「Excel 出力」で現状を xlsx としてダウンロードできます。
-
-保存時は `.bak` を残し、ファイルが外部で変更されていれば 409 で保存を止めます。
+- 各テストケースが**表**で並び、行ごとに結果（`PASS / FAIL / BLOCKED / SKIP`）・担当者・備考を
+  入力して［**記録**］すると、その TC 直下の `#### 実行履歴` テーブルへ**1行追記**されます
+  （最新が先頭、履歴は積み上げ）。担当者は次回以降に自動補完されます。
+- **行をクリック**すると、前提条件・手順・期待結果と、これまでの実行履歴が展開表示されます。
+- 仕様フィールド（概要/優先度/前提条件/手順/期待結果/備考）は**一切書き換えません**。
+  ツールが更新するのは `#### 実行履歴` セクションだけです。
+- 画面右上の「**Excel 出力**」で現状を xlsx としてダウンロードできます（日本語ファイル名も対応）。
+- 保存時は同じ場所に `.bak` を残し、ファイルが**外部で変更**されていれば上書きせず 409 を返します
+  （その場合はブラウザで「再読み込み」してからやり直してください）。
 
 ### Excel 出力（CLI）
 
+サーバを立てずに xlsx だけ欲しいときに使います。
+
 ```bash
-# 履歴の最新結果を反映して出力
+# 履歴の最新結果を反映して出力（省略時は <入力>.xlsx）
 python -m testspec export test_spec.md output.xlsx
 
 # 旧来の一方向変換ツール（後方互換）
@@ -43,6 +65,28 @@ python markdown_to_excel.py input.md output.xlsx
 ```bash
 pip install pytest && python -m pytest
 ```
+
+## Markdown ファイルの置き場所と運用
+
+このツールの利点は「実行履歴の書き戻しを `git diff` でレビューできる」ことです。
+そのため、仕様 md は**このツールのリポジトリではなく、テスト対象プロジェクトの Git 管理下**に
+置くことを推奨します。
+
+```
+your-project/
+└─ docs/test/
+   ├─ login.spec.md
+   └─ password-reset.spec.md
+```
+
+```bash
+python -m testspec serve your-project/docs/test/login.spec.md
+```
+
+- **1機能 = 1ファイル**に分けると、記録のたびの diff が小さく追いやすくなります
+  （このツールは 1 ファイル = 1 画面です）。
+- 対象プロジェクトの `.gitignore` に `*.md.bak`（書き戻しのバックアップ）と
+  `*.xlsx`（md が正・Excel は出力物）を加えておくと綺麗に保てます。
 
 ## Markdownフォーマット
 
@@ -100,9 +144,11 @@ pip install pytest && python -m pytest
 
 | ライブラリ | 用途 |
 |-----------|------|
-| pandas | DataFrame処理・Excel書き込み |
 | markdown-it-py | Markdownパース |
+| pandas | DataFrame処理・Excel書き込み |
 | openpyxl | Excelフォーマット調整 |
+| fastapi | ローカルWebサーバ（表UI・API） |
+| uvicorn | ASGIサーバ（`serve` の起動） |
 
 ## ライセンス
 
