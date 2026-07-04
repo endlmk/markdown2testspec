@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>markdown2testspec</title>
+<style>
+  :root {
+    --bg: #f7f7f8; --panel: #ffffff; --border: #e3e3e8; --text: #1d1d20;
+    --muted: #6b6b74; --accent: #2f6feb; --accent-fg: #fff;
+    --pass: #1a7f37; --fail: #cf222e; --blocked: #9a6700; --skip: #57606a; --none: #8c8c96;
+    --row-hover: #f0f4ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17181b; --panel: #1f2024; --border: #34353b; --text: #e6e6ea;
+      --muted: #9a9aa4; --accent: #4d84f0; --accent-fg: #fff;
+      --pass: #3fb950; --fail: #f85149; --blocked: #d29922; --skip: #8b949e; --none: #6e6e78;
+      --row-hover: #232838;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Segoe UI", sans-serif;
+    font-size: 14px; line-height: 1.5;
+  }
+  header {
+    position: sticky; top: 0; z-index: 5; background: var(--panel);
+    border-bottom: 1px solid var(--border); padding: 12px 20px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  header .src { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; min-width: 0; max-width: 42vw;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--bg); padding: 2px 8px; border-radius: 6px; }
+  header .spacer { flex: 1; }
+  button {
+    font: inherit; border: 1px solid var(--border); background: var(--panel);
+    color: var(--text); border-radius: 7px; padding: 6px 12px; cursor: pointer;
+  }
+  button:hover { background: var(--row-hover); }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+  button.primary:hover { filter: brightness(1.07); }
+  main { padding: 16px 20px 60px; max-width: 1200px; margin: 0 auto; }
+  .tablewrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+  table.grid { border-collapse: collapse; width: 100%; min-width: 520px; table-layout: fixed; }
+  table.grid th, table.grid td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+  table.grid thead th { background: var(--panel-2, var(--bg)); font-size: 11px; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); font-weight: 650; }
+  tr.tc { cursor: pointer; }
+  tr.tc:hover { background: var(--row-hover); }
+  .idcell { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+  .name { font-weight: 620; }
+  .summary { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .toggle { color: var(--muted); font-size: 11px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; color: #fff; white-space: nowrap; }
+  .b-PASS { background: var(--pass); } .b-FAIL { background: var(--fail); }
+  .b-BLOCKED { background: var(--blocked); } .b-SKIP { background: var(--skip); }
+  .b-未実施 { background: var(--none); }
+  /* 記録欄 */
+  td.rec { min-width: 220px; }
+  .recform { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: center; }
+  .recform select, .recform input {
+    font: inherit; border: 1px solid var(--border); background: var(--bg);
+    color: var(--text); border-radius: 6px; padding: 5px 7px; width: 100%; min-width: 0;
+  }
+  .recform .note { grid-column: 1 / -1; }
+  .recform .rec-btn { grid-column: 1 / -1; }
+  /* 展開行 */
+  tr.detail > td { background: var(--bg); padding: 0; }
+  .detail-inner { padding: 14px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .detail-inner h3 { margin: 0 0 6px; font-size: 12px; color: var(--muted); text-transform: none; font-weight: 700; }
+  .detail-inner ul, .detail-inner ol { margin: 0 0 6px 18px; padding: 0; }
+  .detail-inner .full { grid-column: 1 / -1; }
+  table.hist { border-collapse: collapse; width: 100%; margin-top: 4px; }
+  table.hist th, table.hist td { border: 1px solid var(--border); padding: 5px 9px; font-size: 13px; text-align: left; }
+  table.hist th { color: var(--muted); font-weight: 600; background: var(--panel); }
+  .empty { color: var(--muted); font-style: italic; }
+  #toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 8px;
+    opacity: 0; transition: opacity .2s; pointer-events: none; font-size: 13px;
+  }
+  #toast.show { opacity: .95; }
+  @media (max-width: 640px) { .detail-inner { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>markdown2testspec</h1>
+  <span class="src" id="src"></span>
+  <span class="spacer"></span>
+  <button id="reload">再読み込み</button>
+  <button class="primary" id="export">Excel 出力</button>
+</header>
+<main>
+  <div class="tablewrap">
+    <table class="grid">
+      <thead>
+        <tr>
+          <th style="width:84px">ID</th>
+          <th>テスト項目</th>
+          <th style="width:92px">最新結果</th>
+          <th style="width:238px">実行を記録</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = (s, r=document) => r.querySelector(s);
+let RESULTS = [];
+let ASSIGNEE = localStorage.getItem("assignee") || "";
+
+function esc(s){ return (s??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function badge(r){ return `<span class="badge b-${esc(r)}">${esc(r)}</span>`; }
+
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._t); t._t = setTimeout(()=>t.classList.remove("show"), 1800);
+}
+
+async function load(){
+  const res = await fetch("/api/spec");
+  const data = await res.json();
+  RESULTS = data.results;
+  const src = $("#src");
+  src.textContent = data.source.split("/").pop();
+  src.title = data.source;
+  render(data.test_cases);
+}
+
+function listBlock(title, items, ordered){
+  if(!items || !items.length) return `<h3>${title}</h3><div class="empty">（なし）</div>`;
+  const tag = ordered ? "ol" : "ul";
+  return `<h3>${title}</h3><${tag}>${items.map(i=>`<li>${esc(i)}</li>`).join("")}</${tag}>`;
+}
+
+function histTable(history){
+  if(!history || !history.length) return `<div class="empty">実行履歴なし</div>`;
+  const rows = history.map(h => `<tr>
+    <td>${esc(h.executed_at)||"-"}</td><td>${esc(h.assignee)||"-"}</td>
+    <td>${badge(h.result)}</td><td>${esc(h.note)||"-"}</td></tr>`).join("");
+  return `<table class="hist"><thead><tr><th>実施日時</th><th>担当者</th><th>結果</th><th>備考</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function render(tcs){
+  const tbody = $("#rows");
+  tbody.innerHTML = "";
+  for(const tc of tcs){
+    const tr = document.createElement("tr");
+    tr.className = "tc";
+    const opts = RESULTS.filter(r=>r!=="未実施").map(r=>`<option value="${r}">${r}</option>`).join("");
+    tr.innerHTML = `
+      <td class="idcell">${esc(tc.id)} <span class="toggle">▸</span></td>
+      <td><div class="name">${esc(tc.name)}</div><div class="summary">${esc(tc.summary)}</div></td>
+      <td>${badge(tc.latest_result)}</td>
+      <td class="rec">
+        <div class="recform" data-id="${esc(tc.id)}">
+          <select class="result">${opts}</select>
+          <input class="assignee" placeholder="担当者" value="${esc(ASSIGNEE)}">
+          <input class="note" placeholder="備考">
+          <button class="primary rec-btn">記録</button>
+        </div>
+      </td>`;
+    const detail = document.createElement("tr");
+    detail.className = "detail";
+    detail.style.display = "none";
+    detail.innerHTML = `<td colspan="4"><div class="detail-inner">
+      <div>${listBlock("前提条件", tc.prerequisites)}</div>
+      <div>${listBlock("テスト手順", tc.steps, true)}</div>
+      <div>${listBlock("期待結果", tc.expected_results)}</div>
+      <div>${listBlock("備考", tc.notes)}</div>
+      <div class="full"><h3>実行履歴</h3>${histTable(tc.history)}</div>
+    </div></td>`;
+
+    // 行クリックで詳細を開閉（記録欄のクリックは除外）
+    tr.addEventListener("click", (e)=>{
+      if(e.target.closest(".recform")) return;
+      const open = detail.style.display === "none";
+      detail.style.display = open ? "" : "none";
+      tr.querySelector(".toggle").textContent = open ? "▾" : "▸";
+    });
+
+    tr.querySelector(".rec-btn").addEventListener("click", async (e)=>{
+      e.stopPropagation();
+      const form = tr.querySelector(".recform");
+      const btn = form.querySelector(".rec-btn");
+      const payload = {
+        id: form.dataset.id,
+        result: form.querySelector(".result").value,
+        assignee: form.querySelector(".assignee").value.trim(),
+        note: form.querySelector(".note").value.trim(),
+      };
+      ASSIGNEE = payload.assignee;
+      localStorage.setItem("assignee", ASSIGNEE);
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/runs", {
+          method: "POST", headers: {"Content-Type":"application/json"},
+          body: JSON.stringify(payload),
+        });
+        if(!res.ok){ throw new Error((await res.json()).detail || res.statusText); }
+        const data = await res.json();
+        render(data.test_cases);
+        toast(`${payload.id} に「${payload.result}」を記録しました`);
+      } catch(err){
+        toast("エラー: " + err.message);
+        btn.disabled = false;
+      }
+    });
+
+    tbody.appendChild(tr);
+    tbody.appendChild(detail);
+  }
+}
+
+$("#reload").addEventListener("click", load);
+$("#export").addEventListener("click", ()=>{ window.location = "/api/export.xlsx"; });
+load();
+</script>
+</body>
+</html>
