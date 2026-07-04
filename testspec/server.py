@@ -6,6 +6,7 @@ Markdown ファイルを読み書きし、ブラウザに表UIを配信する。
 
 import os
 from typing import Optional
+from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -74,10 +75,18 @@ def create_app(md_path: str) -> FastAPI:
         doc = load()
         data = excel.build_workbook_bytes(doc.test_cases)
         base = os.path.splitext(os.path.basename(md_path))[0]
+        filename = f"{base}.xlsx"
+        # 日本語ファイル名対応: ヘッダは latin-1 で符号化されるため、
+        # ASCII フォールバックと RFC 5987 の filename* を併記する。
+        ascii_base = base.encode("ascii", "ignore").decode().strip() or "export"
+        disposition = (
+            f'attachment; filename="{ascii_base}.xlsx"; '
+            f"filename*=UTF-8''{quote(filename)}"
+        )
         return Response(
             content=data,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": f'attachment; filename="{base}.xlsx"'},
+            headers={"Content-Disposition": disposition},
         )
 
     return app
